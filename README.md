@@ -31,13 +31,35 @@ for an input normally read from a file, supply its shape to a fake constructor i
 
 The concrete backend covers `empty`, `zeros`, `ones`, `@`/`matmul`,
 `+`, `-`, `*`, `/`, `maximum`, `reshape`, `transpose`/`.T`,
-and basic indexing. It checks shapes only, not dtypes or values.
+basic indexing, `eye`, and unbatched `linalg.solve` with a vector or matrix
+right-hand side. It cannot detect singular matrices. It checks shapes only, not dtypes or values.
 `ShapeMismatch` means the concrete shapes don't work; `CouldNotCheck`
 means an operation or value is unavailable. Python still runs, including
 any side effects outside the fake NumPy calls. Other modules' NumPy
 imports are unchanged.
 
 The original symbolic demos below are still available.
+
+## Benchmark: MovieLens ALS
+
+`benchmark_als.py` runs the dense regularized updates from the
+[ALS article](https://ouatu.ro/blog/als/#full-python-implementations)
+on the [MovieLens 100K ratings](https://grouplens.org/datasets/movielens/100k/).
+It compares both backends on the same fit and residual calculation. The invalid
+case deliberately removes the last item column from the scoring target, so
+both backends fail at the same subtraction, after training.
+
+```bash
+curl -fLO https://files.grouplens.org/datasets/movielens/ml-100k/u.data
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python benchmark_als.py u.data
+```
+
+With a `(943, 1682)` ratings matrix, rank 10, and 100 iterations, one
+Linux run with NumPy 2.3.5 took about 209 ms to reach the bad subtraction
+versus 2.8 ms for Preflight (medians of nine, after one warm-up per case and
+backend). This is elapsed model time, excluding imports and loading the data,
+not a numerical speedup. Preflight ran the loop but skipped all matmuls and
+solves. The benchmark does not run the notebook's metrics or weighted variants.
 
 ## Example
 

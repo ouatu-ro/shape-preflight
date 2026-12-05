@@ -227,7 +227,33 @@ class ShapeArray:
         return ShapeArray((*out, *shapes))
 
 
+class _Linalg:
+    @staticmethod
+    def solve(a, b):
+        left, right = _shape(a, "solve"), _shape(b, "solve")
+        if len(left) > 2 or len(right) > 2:
+            raise _error(CouldNotCheck, "np.linalg.solve: batched systems are not supported")
+        if len(left) != 2 or left[0] != left[1]:
+            raise _error(ShapeMismatch, f"solve: expected a square matrix, got {left}")
+        if not right or left[0] != right[0]:
+            raise _error(ShapeMismatch,
+                         f"solve: incompatible coefficient and right-hand-side shapes {left} and {right}")
+        # A shape check cannot tell whether the coefficient matrix is singular.
+        return ShapeArray(right)
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        raise _error(CouldNotCheck, f"np.linalg.{name} is not supported")
+
+
 class _Numpy:
+    linalg = _Linalg()
+
+    @staticmethod
+    def eye(N, M=None, *, dtype=float):
+        return ShapeArray((N, N if M is None else M))
+
     @staticmethod
     def empty(shape, dtype=None, **options):
         if options:

@@ -92,6 +92,21 @@ class DryRunTest(unittest.TestCase):
         with self.assertRaises(ShapeMismatch):
             fake[:, 3]
 
+    def test_eye_and_solve_match_numpy_shapes(self):
+        for m in (None, 5):
+            self.assertEqual(np.eye(3, m, dtype=float).shape, real_np.eye(3, m).shape)
+        for rhs in ((3,), (3, 5)):
+            self.assertEqual(np.linalg.solve(np.eye(3), np.ones(rhs)).shape,
+                             real_np.linalg.solve(real_np.eye(3), real_np.ones(rhs)).shape)
+        with self.assertRaisesRegex(ShapeMismatch, "square"):
+            np.linalg.solve(np.eye(3, 4), np.ones(3))
+        with self.assertRaisesRegex(ShapeMismatch, "incompatible"):
+            np.linalg.solve(np.eye(3), np.ones((4, 2)))
+        with self.assertRaisesRegex(CouldNotCheck, "batched"):
+            np.linalg.solve(np.zeros((2, 3, 3)), np.ones((2, 3, 1)))
+        with self.assertRaisesRegex(CouldNotCheck, "np.linalg.norm"):
+            np.linalg.norm(np.ones(3))
+
     def test_unsupported_is_not_a_pass(self):
         tensor = np.empty((5,))
         with self.assertRaisesRegex(CouldNotCheck, "np.sum"):
