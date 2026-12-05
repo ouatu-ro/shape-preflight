@@ -9,6 +9,36 @@ operations impose, such as `matmul` inner dimensions matching.
 This is trace-time shape analysis: Python executes, but over symbolic metadata
 values rather than numerical arrays.
 
+## Dry-run a NumPy script
+
+Install this repo with `pip install .`. For supported NumPy code, change
+`import numpy as np` to `from preflight import np`:
+
+```python
+from preflight import np  # Swap back to NumPy to compute the numbers.
+
+x = np.zeros((32, 64))
+w = np.zeros((64, 16))
+b = np.zeros((15,))
+h = np.maximum(x @ w + b, 0)
+```
+
+This reports the source line and the incompatible shapes:
+`add: cannot broadcast (32, 16) and (15,) (16 != 15)`.
+Change the bias to `(16,)` and the dry run completes with
+`h.shape == (32, 16)`. The fake constructors allocate no data buffers;
+for an input normally read from a file, supply its shape to a fake constructor instead.
+
+The concrete backend covers `empty`, `zeros`, `ones`, `@`/`matmul`,
+`+`, `-`, `*`, `/`, `maximum`, `reshape`, `transpose`/`.T`,
+and basic indexing. It checks shapes only, not dtypes or values.
+`ShapeMismatch` means the concrete shapes don't work; `CouldNotCheck`
+means an operation or value is unavailable. Python still runs, including
+any side effects outside the fake NumPy calls. Other modules' NumPy
+imports are unchanged.
+
+The original symbolic demos below are still available.
+
 ## Example
 
 ```python
